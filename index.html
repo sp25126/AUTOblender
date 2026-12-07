@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VRoid Header Hang</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e6e8ef;
+      min-height: 150vh;
+      overflow-x: hidden;
+    }
+
+    /* Device screen header bar */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 56px;
+      background: rgba(20, 24, 34, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 3px solid #6c728a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 20;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    }
+    header .brand {
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-size: 1rem;
+    }
+    header nav {
+      display: flex;
+      gap: 20px;
+      font-size: 0.9rem;
+      color: #a9b1c6;
+    }
+
+    /* Three.js full-viewport transparent overlay */
+    #hang-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    main {
+      max-width: 760px;
+      margin: 120px auto 60px;
+      padding: 0 24px;
+    }
+    h1 {
+      font-size: 2.2rem;
+      line-height: 1.2;
+      margin-bottom: 16px;
+    }
+    p {
+      color: #a9b1c6;
+      line-height: 1.65;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 640px) {
+      #hang-canvas {
+        right: 0;
+        width: 240px;
+        height: 340px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="brand">ANIMATION BLEND</div>
+    <nav>
+      <span>Home</span>
+      <span>Rig</span>
+      <span>Physics</span>
+    </nav>
+  </header>
+
+  <canvas id="hang-canvas"></canvas>
+
+  <main>
+    <h1>Upside-Down Knee Hang</h1>
+    <p>
+      The VRoid character is suspended by her knees from the bottom edge of the
+      device header bar, animated at 30 fps with pendulum sway, gravity-pulled
+      arms, and secondary spine/head lag.
+    </p>
+    <p>
+      Serve this folder over HTTP (for example: <code>python -m http.server 8000</code>)
+      so the browser can load <code>vroid_knee_hang.glb</code>.
+    </p>
+  </main>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+    const canvas = document.getElementById("hang-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(
+      38,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      30
+    );
+    // Frame the full vertical drop from the header bar down to Z = 0.0
+    camera.position.set(0.15, 1.35, 3.6);
+    camera.lookAt(0, 1.15, 0);
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x334466, 1.4);
+    scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.6);
+    dir.position.set(1.5, 3.0, 2.5);
+    scene.add(dir);
+
+    let mixer = null;
+    const clock = new THREE.Clock();
+
+    const loader = new GLTFLoader();
+    loader.load(
+      "./vroid_knee_hang.glb",
+      (gltf) => {
+        const model = gltf.scene;
+        model.position.set(0.85, 0, 0);
+        scene.add(model);
+
+        if (gltf.animations && gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(model);
+          const action = mixer.clipAction(gltf.animations[0]);
+          action.play();
+        }
+      },
+      undefined,
+      (err) => console.error("Failed to load vroid_knee_hang.glb:", err)
+    );
+
+    function resize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (canvas.width !== w || canvas.height !== h) {
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      resize();
+      if (mixer) mixer.update(clock.getDelta());
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
